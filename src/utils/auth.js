@@ -9,7 +9,7 @@ function extractBearerToken(authorizationHeader) {
 
 function toPublicUser(user) {
     return {
-        id: user._id.toString(),
+        id: String(user.id ?? user._id),
         googleId: user.googleId,
         name: user.name,
         email: user.email,
@@ -22,7 +22,6 @@ function toPublicUser(user) {
 function hashRefreshToken(refreshToken) {
     return crypto
         .createHash('sha256')
-        // Tôi muốn thêm chữ ký vào chổ này dùng JWT_HASH_SERECT_REFRESH
         .update(refreshToken + process.env.JWT_HASH_SECRET_REFRESH)
         .digest('hex');
 }

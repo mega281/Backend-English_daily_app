@@ -1,46 +1,78 @@
-const { Schema, model } = require('mongoose');
-const schemaOptions = require('../utils/schema-option');
-// ============================================================================
-// Grammar — learning content (NO user progress)
-//
-// Based on frontend data type: data/grammar.ts
-//   Grammar = { id, title, level, explanation, structure, examples[] }
-// ============================================================================
+const { randomUUID } = require('node:crypto');
+const { query } = require('../configs/database');
 
-const grammarSchema = new Schema(
-  {
-    title: {
-      type: String,
-      required: true,
-      trim: true,
-    },
+function parseExamples(value) {
+  return Array.isArray(value) ? value : JSON.parse(value || '[]');
+}
 
-    level: {
-      type: String,
-      enum: ['A1', 'A2', 'B1', 'B2'],
-      required: true,
-    },
+function normalize(row) {
+  if (!row || row.examples === undefined) {
+    return row || null;
+  }
+  return { ...row, examples: parseExamples(row.examples) };
+}
 
-    explanation: {
-      type: String,
-      required: true,
-      trim: true,
-    },
+async function findAll() {
+  const rows = await query(
+    `SELECT id, title, level, explanation, structure
+     FROM grammars ORDER BY level, title`,
+    [],
+    'grammars.findAll',
+  );
+  return rows.map(normalize);
+}
 
-    structure: {
-      type: String,
-      required: true,
-      trim: true,
-    },
+async function findById(id) {
+  const rows = await query(
+    `SELECT id, title, level, explanation, structure, examples
+     FROM grammars WHERE id = ? LIMIT 1`,
+    [id],
+    'grammars.findById',
+  );
+  return normalize(rows[0]);
+}
 
-    examples: [
-      {
-        type: String,
-        trim: true,
-      },
-    ],
-  },
-  schemaOptions
-);
+async function create(data) {
+  const id = data.id || randomUUID();
+  await query(
+    `INSERT INTO grammars (id, title, level, explanation, structure, examples)
+     VALUES (?, ?, ?, ?, ?, ?)`,
+    [id, data.title, data.level, data.explanation, data.structure, JSON.stringify(data.examples || [])],
+    'grammars.create',
+  );
+  return findById(id);
+}
 
-module.exports = model('Grammar', grammarSchema);
+async function update(id, data) {
+  const columns = {
+    title: 'title',
+    level: 'level',
+    explanation: 'explanation',
+    structure: 'structure',
+    examples: 'examples',
+  };
+  const fields = Object.keys(data).filter((field) => columns[field]);
+  if (fields.length > 0) {
+    const assignments = fields.map((field) => `${columns[field]} = ?`).join(', ');
+    const values = fields.map((field) => (
+      field === 'examples' ? JSON.stringify(data[field]) : data[field]
+    ));
+    await query(
+      `UPDATE grammars SET ${assignments} WHERE id = ?`,
+      [...values, id],
+      'grammars.update',
+    );
+  }
+  return findById(id);
+}
+
+async function deleteById(id) {
+  const result = await query(
+    'DELETE FROM grammars WHERE id = ?',
+    [id],
+    'grammars.deleteById',
+  );
+  return result.affectedRows > 0;
+}
+
+module.exports = { create, deleteById, findAll, findById, update };

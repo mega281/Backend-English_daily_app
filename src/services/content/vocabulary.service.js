@@ -1,131 +1,139 @@
-const { Vocabulary } = require('../../models');
-
+const Vocabulary = require('../../models/Vocabulary');
 const AppError = require('../../utils/app-error');
 const ErrorCodes = require('../../constants/error-codes');
+const { getOrSet, invalidatePrefix } = require('../cache/redis-cache');
 
-function checkFieldVocabulary(vocabularyField, source) {
-    if (!vocabularyField || typeof vocabularyField !== 'object' || Array.isArray(vocabularyField)) {
-        throw new AppError(400, ErrorCodes.VOCABULARY_INVALID_FIELDS, 'Invalid vocabulary data', source);
+const allowedFields = new Set([
+  'word',
+  'meaning',
+  'pronunciation',
+  'audioUrl',
+  'partOfSpeech',
+  'synonyms',
+  'wordForms',
+  'examples',
+  'level',
+  'groups',
+]);
+const levels = new Set(['A1', 'A2', 'B1', 'B2', 'C1']);
+const partsOfSpeech = new Set(['noun', 'verb', 'adjective', 'adverb']);
+
+function validateVocabulary(input, source) {
+  if (!input || typeof input !== 'object' || Array.isArray(input)) {
+    throw new AppError(400, ErrorCodes.VOCABULARY_INVALID_FIELDS, 'Invalid vocabulary data', source);
+  }
+  const data = Object.fromEntries(
+    Object.entries(input).filter(([field]) => allowedFields.has(field)),
+  );
+  if (Object.keys(data).length === 0) {
+    throw new AppError(400, ErrorCodes.VOCABULARY_INVALID_FIELDS, 'No valid vocabulary fields', source);
+  }
+  if (data.word !== undefined && (typeof data.word !== 'string' || !data.word.trim())) {
+    throw new AppError(400, ErrorCodes.VOCABULARY_INVALID_FIELDS, 'Word must be a non-empty string', source);
+  }
+  if (data.meaning !== undefined && typeof data.meaning !== 'string') {
+    throw new AppError(400, ErrorCodes.VOCABULARY_INVALID_FIELDS, 'Meaning must be a string', source);
+  }
+  if (data.level !== undefined && !levels.has(data.level)) {
+    throw new AppError(400, ErrorCodes.VOCABULARY_INVALID_FIELDS, 'Unsupported vocabulary level', source);
+  }
+  if (data.partOfSpeech !== undefined && data.partOfSpeech !== null && !partsOfSpeech.has(data.partOfSpeech)) {
+    throw new AppError(400, ErrorCodes.VOCABULARY_INVALID_FIELDS, 'Unsupported part of speech', source);
+  }
+  for (const field of ['synonyms', 'wordForms', 'examples', 'groups']) {
+    if (data[field] !== undefined && !Array.isArray(data[field])) {
+      throw new AppError(400, ErrorCodes.VOCABULARY_INVALID_FIELDS, `${field} must be an array`, source);
     }
-
-    // kiểm tra các field có hợp lệ không
-    const allowedFields = [
-            'word', 'meaning', 'pronunciation', 'audioUrl', 'partOfSpeech',
-            'synonyms', 'wordForms', 'examples', 'level', 'groups',
-        ];
-    // Lọc các trường hợp lệ từ req.body.
-        const validateVocabulary = Object.fromEntries(
-            allowedFields
-                .filter((field) => Object.prototype.hasOwnProperty.call(vocabularyField, field))
-                .map((field) => [field, vocabularyField[field]])
-        );
-
-        if (Object.keys(validateVocabulary).length === 0) {
-            throw new AppError(400, ErrorCodes.VOCABULARY_INVALID_FIELDS, 'No valid vocabulary fields', source);
-        }
-        return validateVocabulary;
+  }
+  return data;
 }
 
-
+function paginationFrom(query, source) {
+  const limit = query.limit === undefined ? 20 : Number(query.limit);
+  const offset = query.offset === undefined ? 0 : Number(query.offset);
+  if (!Number.isInteger(limit) || limit < 1 || limit > 100
+    || !Number.isInteger(offset) || offset < 0) {
+    throw new AppError(400, ErrorCodes.VOCABULARY_INVALID_FIELDS, 'limit must be 1-100 and offset must be a non-negative integer', source);
+  }
+  return { limit, offset };
+}
 
 const vocabularyService = {
-    getAll: async()=>{
-        const vocabularies = await Vocabulary.find().populate('groups', '_id title title_slug').lean();
-        if (!vocabularies || vocabularies.length === 0) {
-            throw new AppError(
-                404, 
-                ErrorCodes.VOCABULARY_NOT_FOUND, 
-                'No vocabulary found', 
-                'VocabularyService.getAll'
-            );
-        }
-        return vocabularies;
-    },
+  getAll: (query = {}) => {
+    const pagination = paginationFrom(query, 'VocabularyService.getAll');
+    const key = `vocabulary:list:${pagination.limit}:${pagination.offset}`;
+    return getOrSet(key, 900, () => Vocabulary.findAllPage(pagination.limit, pagination.offset));
+  },
 
+  getByTopicId: (topicId, query = {}) => {
+    const pagination = paginationFrom(query, 'VocabularyService.getByTopicSlug');
+    const key = `topic:content:${topicId}:${pagination.limit}:${pagination.offset}`;
+    return getOrSet(key, 900, () => Vocabulary.findByTopicPage(
+      topicId,
+      pagination.limit,
+      pagination.offset,
+    ));
+  },
 
-
-    get: async (vocabularyId) => {
-        const vocabulary = await Vocabulary.findById(vocabularyId)
-            .populate('groups', '_id')
-            .lean();
-        if (!vocabulary) {
-            throw new AppError(
-                404, 
-                ErrorCodes.VOCABULARY_NOT_FOUND, 
-                'Vocabulary not found', 
-                'VocabularyService.getVocabularyById'
-            );
-        }
-        return vocabulary;
-    },  
-
-
-
-
-
-    update: async (vocabularyId, updateData) => {
-        const validatedUpdateData = checkFieldVocabulary(updateData, 'VocabularyService.updateVocabulary');
-        
-
-        const updatedVocabulary = await Vocabulary.findByIdAndUpdate(
-            vocabularyId,
-            { $set: validatedUpdateData },
-            { new: true, runValidators: true }
-        ).populate('groups', '_id title title_slug').lean();
-
-        if (!updatedVocabulary) {
-            throw new AppError(404, ErrorCodes.VOCABULARY_NOT_FOUND, 'Vocabulary not found', 'VocabularyService.updateVocabulary');
-        }
-        return updatedVocabulary;
-    },
-
-
-
-    delete: async (vocabularyId) => {
-        const deletedVocabulary = await Vocabulary.findByIdAndDelete(vocabularyId);
-        if (!deletedVocabulary) {
-            throw new AppError(404, ErrorCodes.VOCABULARY_NOT_FOUND, 'Vocabulary not found', 'VocabularyService.deleteVocabulary');
-        }
-        return deletedVocabulary;
-    },
-
-
-    create: async (vocabularyData) => {
-        const validatedVocabulary = checkFieldVocabulary(vocabularyData, 'VocabularyService.createVocabulary');
-        // Kiểm tra xem từ vựng đã tồn tại chưa
-        const existingVocabulary = await Vocabulary.findOne({ word: validatedVocabulary.word });
-        if (existingVocabulary) {
-            throw new AppError(400, ErrorCodes.VOCABULARY_DUPLICATE, 'Vocabulary with this word already exists', 'VocabularyService.createVocabulary');
-        }
-        const newVocabulary = new Vocabulary(validatedVocabulary);
-        const savedVocabulary = await newVocabulary.save();
-        return savedVocabulary;
-    },
-
-    createMany: async (vocabularyList) => {
-        if (!Array.isArray(vocabularyList) || vocabularyList.length === 0) {
-            throw new AppError(400, ErrorCodes.VOCABULARY_INVALID_LIST, 'Invalid vocabulary list', 'VocabularyService.createVocabularyList');
-        }
-
-        const validatedVocabularyList = vocabularyList.map((vocabulary) => (
-            checkFieldVocabulary(vocabulary, 'VocabularyService.createVocabularyList')
-        ));
-        const existingWords = await Vocabulary.find({
-            word: { $in: validatedVocabularyList.map((vocabulary) => vocabulary.word) },
-        }).select('word').lean();
-        const existingWordSet = new Set(existingWords.map((vocabulary) => vocabulary.word));
-        const newVocabularyList = validatedVocabularyList.filter(
-            (vocabulary) => !existingWordSet.has(vocabulary.word)
-        );
-
-        if (newVocabularyList.length === 0) {
-            throw new AppError(400, ErrorCodes.VOCABULARY_ALL_EXIST, 'All vocabularies in the list already exist', 'VocabularyService.createVocabularyList');
-        }
-
-        const savedVocabularies = await Vocabulary.insertMany(newVocabularyList);
-        return savedVocabularies;
+  get: async (id) => {
+    const vocabulary = await getOrSet(`vocabulary:item:${id}`, 900, () => Vocabulary.findById(id));
+    if (!vocabulary) {
+      throw new AppError(404, ErrorCodes.VOCABULARY_NOT_FOUND, 'Vocabulary not found', 'VocabularyService.get');
     }
+    return vocabulary;
+  },
 
-}
+  update: async (id, input) => {
+    const data = validateVocabulary(input, 'VocabularyService.update');
+    const vocabulary = await Vocabulary.update(id, data);
+    if (!vocabulary) {
+      throw new AppError(404, ErrorCodes.VOCABULARY_NOT_FOUND, 'Vocabulary not found', 'VocabularyService.update');
+    }
+    await invalidatePrefix('vocabulary:');
+    await invalidatePrefix('topic:');
+    return vocabulary;
+  },
+
+  delete: async (id) => {
+    const deleted = await Vocabulary.deleteById(id);
+    if (!deleted) {
+      throw new AppError(404, ErrorCodes.VOCABULARY_NOT_FOUND, 'Vocabulary not found', 'VocabularyService.delete');
+    }
+    await invalidatePrefix('vocabulary:');
+    await invalidatePrefix('topic:');
+  },
+
+  create: async (input) => {
+    const data = validateVocabulary(input, 'VocabularyService.create');
+    for (const field of ['word', 'meaning', 'level']) {
+      if (typeof data[field] !== 'string' || !data[field].trim()) {
+        throw new AppError(400, ErrorCodes.VOCABULARY_INVALID_FIELDS, `${field} is required`, 'VocabularyService.create');
+      }
+    }
+    const vocabulary = await Vocabulary.create(data);
+    await invalidatePrefix('vocabulary:');
+    await invalidatePrefix('topic:');
+    return vocabulary;
+  },
+
+  createMany: async (input) => {
+    if (!Array.isArray(input) || input.length === 0 || input.length > 500) {
+      throw new AppError(400, ErrorCodes.VOCABULARY_INVALID_LIST, 'Vocabulary list must contain 1 to 500 items', 'VocabularyService.createMany');
+    }
+    const created = [];
+    for (const item of input) {
+      const data = validateVocabulary(item, 'VocabularyService.createMany');
+      for (const field of ['word', 'meaning', 'level']) {
+        if (typeof data[field] !== 'string' || !data[field].trim()) {
+          throw new AppError(400, ErrorCodes.VOCABULARY_INVALID_FIELDS, `${field} is required`, 'VocabularyService.createMany');
+        }
+      }
+      created.push(await Vocabulary.create(data));
+    }
+    await invalidatePrefix('vocabulary:');
+    await invalidatePrefix('topic:');
+    return created;
+  },
+};
 
 module.exports = vocabularyService;

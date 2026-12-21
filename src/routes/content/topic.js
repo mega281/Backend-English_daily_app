@@ -9,9 +9,9 @@ const router = require('express').Router();
 // danh sách tất cả các topic
 // authorize('admin', 'manager', 'user')
 router.get('/', verifyToken, asyncHandler(TopicController.getAll, 'TopicController.getAll'));
-router.post('/', verifyToken, asyncHandler(TopicController.create, 'TopicController.create'));
-router.delete('/:title_slug', verifyToken, asyncHandler(TopicController.delete, 'TopicController.delete'));
-router.put('/:title_slug', verifyToken, asyncHandler(TopicController.update, 'TopicController.update'));
+router.post('/', verifyToken, authorize('admin', 'manager'), asyncHandler(TopicController.create, 'TopicController.create'));
+router.delete('/:title_slug', verifyToken, authorize('admin', 'manager'), asyncHandler(TopicController.delete, 'TopicController.delete'));
+router.put('/:title_slug', verifyToken, authorize('admin', 'manager'), asyncHandler(TopicController.update, 'TopicController.update'));
 
 // GET /api/topic/:title_slug
 // Tim kiếm topic theo title_slug và lấy danh sách vocabulary của topic đó

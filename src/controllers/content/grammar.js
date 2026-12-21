@@ -13,10 +13,12 @@ const grammarController = {
         return successResponse(res, 200, grammar)
     },
     update: async(req, res)=>{
-        return successResponse(res, 200, null, "update API test")
+        const grammar = await grammarService.update(req.params.id, req.body)
+        return successResponse(res, 200, grammar)
     },
     delete: async(req, res)=>{
-        return successResponse(res, 200, null, "delete API test")
+        await grammarService.delete(req.params.id)
+        return successResponse(res, 200, undefined, 'Grammar deleted successfully')
     },
     create: async(req, res)=>{
         const newGrammar = await grammarService.create(req.body);

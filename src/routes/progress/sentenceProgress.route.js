@@ -12,5 +12,5 @@ router.put('/', verifyToken, asyncHandler(sentenceProgressController.add, 'sente
 // router.delete('/:sentenceId', verifyToken, asyncHandler(sentenceController.delete, 'sentenceController.delete'));
 // router.post('/', verifyToken, asyncHandler(sentenceController.create, 'sentenceController.create'));
 // router.post('/list', verifyToken, asyncHandler(sentenceController.createMany, 'sentenceController.createMany'));
-router.delete('/', asyncHandler(sentenceProgressController.deleteAll, 'sentenceController.deleteAll'));
+router.delete('/', verifyToken, asyncHandler(sentenceProgressController.deleteAll, 'sentenceController.deleteAll'));
 module.exports = router; 

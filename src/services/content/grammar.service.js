@@ -1,134 +1,84 @@
-const {Grammar} = require('../../models')
-
+const Grammar = require('../../models/Grammar');
 const AppError = require('../../utils/app-error');
 const ErrorCodes = require('../../constants/error-codes');
+const { getOrSet, invalidatePrefix } = require('../cache/redis-cache');
 
-// viết hàm checkFieldGrammar 
-function checkFieldGrammar(grammarField, source){
-    if (!grammarField || typeof grammarField !== 'object' || Array.isArray(grammarField)) {
-        throw new AppError(400, ErrorCodes.GRAMMAR_INVALID_FIELDS, 'Invalid grammar data', source);
-    }
+const allowedFields = new Set(['title', 'level', 'explanation', 'structure', 'examples']);
+const levels = new Set(['A1', 'A2', 'B1', 'B2']);
 
-    // kiểm tra các field có hợp lệ không
-    const allowedFields = [
-            'title', 'level', 'explanation', 'structure', 'examples'
-        ];
-    // Lọc các trường hợp lệ từ req.body.
-        const validateGrammar = Object.fromEntries(
-            allowedFields
-                .filter((field) => Object.prototype.hasOwnProperty.call(grammarField, field))
-                .map((field) => [field, grammarField[field]])
-        );
-
-        if (Object.keys(validateGrammar).length === 0) {
-            throw new AppError(400, ErrorCodes.GRAMMAR_INVALID_FIELDS, 'No valid grammar fields', source);
-        }
-        return validateGrammar;
+function validateGrammar(input, source) {
+  if (!input || typeof input !== 'object' || Array.isArray(input)) {
+    throw new AppError(400, ErrorCodes.GRAMMAR_INVALID_FIELDS, 'Invalid grammar data', source);
+  }
+  const data = Object.fromEntries(Object.entries(input).filter(([field]) => allowedFields.has(field)));
+  if (Object.keys(data).length === 0) {
+    throw new AppError(400, ErrorCodes.GRAMMAR_INVALID_FIELDS, 'No valid grammar fields', source);
+  }
+  if (data.level !== undefined && !levels.has(data.level)) {
+    throw new AppError(400, ErrorCodes.GRAMMAR_INVALID_FIELDS, 'Unsupported grammar level', source);
+  }
+  if (data.examples !== undefined && !Array.isArray(data.examples)) {
+    throw new AppError(400, ErrorCodes.GRAMMAR_INVALID_FIELDS, 'Examples must be an array', source);
+  }
+  return data;
 }
-
-// ///////////////////////////////////////////////////////////////////////
 
 const grammarService = {
-    getAll: async()=>{
-        const grammars = await Grammar.find().lean()
-        // console.log('grammars: ', grammars)
-        // console.log('length: ', grammars.length)
-        if(!grammars || grammars.length === 0 ){
-            throw new AppError(
-                404,
-                ErrorCodes.GRAMMAR_NOT_FOUND, 
-                "grammars is not generate",
-                "grammarService.getAll"
-            )
+  getAll: () => getOrSet('grammar:list', 900, Grammar.findAll),
+
+  get: async (id) => {
+    const grammar = await getOrSet(`grammar:item:${id}`, 900, () => Grammar.findById(id));
+    if (!grammar) {
+      throw new AppError(404, ErrorCodes.GRAMMAR_NOT_FOUND, 'Grammar not found', 'GrammarService.get');
+    }
+    return grammar;
+  },
+
+  create: async (input) => {
+    const data = validateGrammar(input, 'GrammarService.create');
+    for (const field of ['title', 'level', 'explanation', 'structure']) {
+      if (typeof data[field] !== 'string' || !data[field].trim()) {
+        throw new AppError(400, ErrorCodes.GRAMMAR_INVALID_FIELDS, `${field} is required`, 'GrammarService.create');
+      }
+    }
+    const grammar = await Grammar.create(data);
+    await invalidatePrefix('grammar:');
+    return grammar;
+  },
+
+  createMany: async (input) => {
+    if (!Array.isArray(input) || input.length === 0 || input.length > 500) {
+      throw new AppError(400, ErrorCodes.GRAMMAR_INVALID_LIST, 'Grammar list must contain 1 to 500 items', 'GrammarService.createMany');
+    }
+    const created = [];
+    for (const item of input) {
+      const data = validateGrammar(item, 'GrammarService.createMany');
+      for (const field of ['title', 'level', 'explanation', 'structure']) {
+        if (typeof data[field] !== 'string' || !data[field].trim()) {
+          throw new AppError(400, ErrorCodes.GRAMMAR_INVALID_FIELDS, `${field} is required`, 'GrammarService.createMany');
         }
-        return grammars
-    },
+      }
+      created.push(await Grammar.create(data));
+    }
+    await invalidatePrefix('grammar:');
+    return created;
+  },
 
+  update: async (id, input) => {
+    const grammar = await Grammar.update(id, validateGrammar(input, 'GrammarService.update'));
+    if (!grammar) {
+      throw new AppError(404, ErrorCodes.GRAMMAR_NOT_FOUND, 'Grammar not found', 'GrammarService.update');
+    }
+    await invalidatePrefix('grammar:');
+    return grammar;
+  },
 
+  delete: async (id) => {
+    if (!await Grammar.deleteById(id)) {
+      throw new AppError(404, ErrorCodes.GRAMMAR_NOT_FOUND, 'Grammar not found', 'GrammarService.delete');
+    }
+    await invalidatePrefix('grammar:');
+  },
+};
 
-
-
-
-    get: async(id)=>{
-        const grammar = await Grammar.findById(id)
-        if(!grammar){
-            throw new AppError(
-                404, 
-                ErrorCodes.GRAMMAR_NOT_FOUND, 
-                "Grammar by ID not found", 
-                "grammarService.get")
-        }
-        return grammar
-    },
-
-
-
-
-
-
-
-
-
-
-    update: "",
-
-
-
-
-
-
-    delete: "",
-
-
-
-
-
-
-
-    create: async(data)=>{
-        const validatedGrammar = checkFieldGrammar(data, 'grammarService.creategrammar');
-        // Kiểm tra xem từ vựng đã tồn tại chưa
-        const existingGrammar = await Grammar.findOne({ title: validatedGrammar.title });
-        if (existingGrammar) {
-            throw new AppError(400, ErrorCodes.GRAMMAR_DUPLICATE, 'Grammar is already exists', 'GrammarService.createGrammar');
-        }
-        const newGrammar = new Grammar(validatedGrammar);
-        const savedGrammar = await newGrammar.save();
-        return savedGrammar;
-    },
-
-
-
-
-
-
-
-
-
-
-    createMany: async(grammarList)=>{
-        if (!Array.isArray(grammarList) || grammarList.length === 0) {
-            throw new AppError(400, ErrorCodes.GRAMMAR_INVALID_LIST, 'Invalid Grammar list', 'GrammarService.createGrammarList');
-        }
-
-        const validatedGrammarList = grammarList.map((grammar) => (
-            checkFieldGrammar(grammar, 'grammarService.createGrammarList')
-        ));
-        const existingGrammars = await Grammar.find({
-            title: { $in: validatedGrammarList.map((grammar) => grammar.title) },
-        }).select('title').lean();
-        const existingGrammarSet = new Set(existingGrammars.map((grammar) => grammar.title));
-        const newGrammarList = validatedGrammarList.filter(
-            (grammar) => !existingGrammarSet.has(grammar.title)
-        );
-
-        if (newGrammarList.length === 0) {
-            throw new AppError(400, ErrorCodes.GRAMMAR_ALL_EXIST, 'All vocabularies in the list already exist', 'VocabularyService.createVocabularyList');
-        }
-
-        const savedGrammars = await Grammar.insertMany(newGrammarList);
-        return savedGrammars;
-    },
-}
-
-module.exports = grammarService
+module.exports = grammarService;

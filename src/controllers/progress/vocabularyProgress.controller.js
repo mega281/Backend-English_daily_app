@@ -1,54 +1,24 @@
 const { successResponse } = require('../../utils/api-response');
-const vocabularyProgressService = require('../../services/progress/vocabularyProgress.service');
-const { deleteAll } = require('../auth');
+const progressService = require('../../services/progress');
 
+module.exports = {
+  getAll: async (req, res) => {
+    const isLearned = await progressService.getAll('vocabulary', req.userId);
+    return successResponse(res, 200, { isLearned }, 'Get learned vocabulary successfully');
+  },
 
-const VocabularyProgressController = {
-    getAll: async (req, res) => {
-        // console.log('req.userId: ', req.userId)
-        const learneds = await vocabularyProgressService.getAll(req.userId)
-        return successResponse(res, 200, learneds, "get all vocabularies learned by userID")
-    },
+  getLevelStats: async (req, res) => {
+    const levels = await progressService.getVocabularyLevelStats(req.userId);
+    return successResponse(res, 200, { levels }, 'Get vocabulary progress by level successfully');
+  },
 
+  add: async (req, res) => {
+    const isLearned = await progressService.add('vocabulary', req.userId, req.body.vocabularyId);
+    return successResponse(res, 200, { isLearned }, 'Add learned vocabulary successfully');
+  },
 
-
-
-    get: async (req, res) => {
-        return ""
-    },
-
-
-
-
-
-    update: async (req, res) => {
-        return ""
-    },
-
-    delete: async (req, res) => {
-        return ""
-    },
-
-
-
-
-    add: async (req, res) => {
-        const addNewLearned = await vocabularyProgressService.add(req.userId, req.body.vocabularyId)
-        return successResponse(res, 201, addNewLearned, 'addNewLearned successfully')
-    },
-
-
-
-
-    createMany: async (req, res) => {
-        return ""
-
-    },
-    deleteAll: async (req, res) => {
-        const deleteAllLearned = await vocabularyProgressService.deleteAll(req.userId)
-        return successResponse(res, 200, deleteAllLearned, 'deleteAllLearned successfully')
-    }
-    
-}
-
-module.exports = VocabularyProgressController;
+  deleteAll: async (req, res) => {
+    await progressService.clear('vocabulary', req.userId);
+    return successResponse(res, 200, { isLearned: [] }, 'Delete learned vocabulary successfully');
+  },
+};

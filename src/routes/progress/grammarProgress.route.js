@@ -12,5 +12,5 @@ router.put('/', verifyToken, asyncHandler(grammarProgressController.add, 'gramma
 // router.delete('/:grammarId', verifyToken, asyncHandler(grammarController.delete, 'grammarController.delete'));
 // router.post('/', verifyToken, asyncHandler(grammarController.create, 'grammarController.create'));
 // router.post('/list', verifyToken, asyncHandler(grammarController.createMany, 'grammarController.createMany'));
-router.delete('/', asyncHandler(grammarProgressController.deleteAll, 'grammarProgressController.deleteAll'));
+router.delete('/', verifyToken, asyncHandler(grammarProgressController.deleteAll, 'grammarProgressController.deleteAll'));
 module.exports = router; 

@@ -2,6 +2,8 @@ const express = require('express');
 const topicRoutes = require('./content/topic');
 const vocabularyRoutes = require('./content/vocabulary');
 const sentenceRoutes = require('./content/sentence')
+const listeningRoutes = require('./content/listening');
+const speakingRoutes = require('./content/speaking');
 const authRoutes = require('./auth');
 const progressRoutes = require('./progress/');
 
@@ -19,6 +21,8 @@ router.get('/', (req, res) => {
 router.use('/topic', topicRoutes);
 router.use('/vocabulary', vocabularyRoutes);
 router.use('/sentence', sentenceRoutes);
+router.use('/listening', listeningRoutes);
+router.use('/speaking', speakingRoutes);
 router.use('/grammar', grammarRouters);
 router.use('/auth', authRoutes);
 router.use('/ai', aiRouters)

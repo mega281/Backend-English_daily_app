@@ -3,7 +3,9 @@ const errorCodes = require('../constants/error-codes');
 
 const errorHandler = (error, req, res, next) => {
     const statusCode = error.statusCode || (
-        error.name === 'ValidationError' || error.name === 'CastError' ? 400 : 500
+        error.code === 'ER_DUP_ENTRY' ? 409 :
+        ['ER_NO_REFERENCED_ROW_2', 'ER_ROW_IS_REFERENCED_2'].includes(error.code) ? 400 :
+        error.name === 'ValidationError' ? 400 : 500
     );
     const code = error.code || errorCodes.INTERNAL_SERVER_ERROR;
     const source = error.source || 'unknown';

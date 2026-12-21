@@ -4,7 +4,7 @@ const vocabularyService = require('../../services/content/vocabulary.service');
 
 const VocabularyController = {
     getAll: async (req, res) => {
-        const vocabularies = await vocabularyService.getAll();
+        const vocabularies = await vocabularyService.getAll(req.query);
         return successResponse(res, 200, vocabularies);
     },
 

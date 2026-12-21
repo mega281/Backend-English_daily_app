@@ -1,24 +1,19 @@
 const { successResponse } = require('../../utils/api-response');
-const sentenceProgressService = require('../../services/progress/sentenceProgress.service');
+const progressService = require('../../services/progress');
 
-const sentenceProgressController = {
-    getAll: async (req, res) => {
-        const progress = await sentenceProgressService.getAll(req.userId);
-        return successResponse(res, 200, progress, 'Get learned sentences successfully');
-    },
+module.exports = {
+  getAll: async (req, res) => {
+    const isLearned = await progressService.getAll('sentence', req.userId);
+    return successResponse(res, 200, { isLearned }, 'Get learned sentences successfully');
+  },
 
-    add: async (req, res) => {
-        const progress = await sentenceProgressService.add(
-            req.userId,
-            req.body.sentenceId
-        );
-        return successResponse(res, 201, progress, 'Add learned sentence successfully');
-    },
+  add: async (req, res) => {
+    const isLearned = await progressService.add('sentence', req.userId, req.body.sentenceId);
+    return successResponse(res, 200, { isLearned }, 'Add learned sentence successfully');
+  },
 
-    deleteAll: async (req, res) => {
-        const progress = await sentenceProgressService.deleteAll(req.userId);
-        return successResponse(res, 200, progress, 'Delete all learned sentences successfully');
-    }
+  deleteAll: async (req, res) => {
+    await progressService.clear('sentence', req.userId);
+    return successResponse(res, 200, { isLearned: [] }, 'Delete learned sentences successfully');
+  },
 };
-
-module.exports = sentenceProgressController;

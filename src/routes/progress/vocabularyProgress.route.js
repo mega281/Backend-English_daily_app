@@ -6,6 +6,7 @@ const router = require('express').Router({ mergeParams: true });
 
 // GET /api/vocabulary 
 // Lấy danh sách tất cả các vocabulary
+router.get('/summary', verifyToken, asyncHandler(vocabularyProgressController.getLevelStats, 'VocabularyProgressController.getLevelStats'));
 router.get('/',verifyToken, asyncHandler(vocabularyProgressController.getAll, 'VocabularyProgressController.getAll'));
 // router.get('/:vocabularyId', asyncHandler(vocabularyController.get, 'VocabularyController.get'));
 router.put('/', verifyToken, asyncHandler(vocabularyProgressController.add, 'VocabularyController.update'));

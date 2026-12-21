@@ -8,8 +8,4 @@ router.get('/me', verifyToken, asyncHandler(AuthController.getMe, 'AuthControlle
 router.post('/renew-access-token', asyncHandler(AuthController.renewAccessToken, 'AuthController.renewAccessToken'));
 router.post('/logout', verifyToken, asyncHandler(AuthController.logout, 'AuthController.logout'));
 
-
-router.get('/getAll', AuthController.getAll)
-router.delete('/deleteAll', AuthController.deleteAll)
-
 module.exports = router;
