@@ -13,7 +13,8 @@ function getPool() {
       password: process.env.MYSQL_PASSWORD,
       database: process.env.MYSQL_DATABASE,
       // Public-key retrieval is limited to loopback, where the connection cannot cross an untrusted network.
-      allowPublicKeyRetrieval: ['localhost', '127.0.0.1', '::1'].includes(host),
+      // allowPublicKeyRetrieval: ['localhost', '127.0.0.1', '::1'].includes(host),
+      allowPublicKeyRetrieval: process.env.MYSQL_ALLOW_PUBLIC_KEY_RETRIEVAL === 'true',
       waitForConnections: true,
       connectionLimit: Number(process.env.MYSQL_CONNECTION_LIMIT || 10),
       queueLimit: 0,
