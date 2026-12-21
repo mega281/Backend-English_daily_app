@@ -99,8 +99,19 @@ npm run lint
 1. Add model/database integration tests using a dedicated MySQL test database, including migrations and cleanup.
 2. Add frontend component tests for loading/error states, answer selection, saving attempts, and progress refresh.
 3. Add manual E2E scenarios on Android emulator and a physical device, especially Google sign-in, microphone permission, audio playback, and restored progress.
-4. Add a GitHub Actions workflow to run backend tests, frontend tests, TypeScript, and lint on every pull request.
+4. GitHub Actions workflows are now configured in both repositories. They run backend tests or frontend tests/TypeScript/lint on pushes and pull requests targeting `master` or `main`.
 5. Add performance and security checks before treating the free cloud deployment as a production service.
+
+## GitHub Actions CI
+
+Each project is a separate Git repository, so each has its own workflow:
+
+- Backend: `.github/workflows/ci.yml` runs `npm ci` and `npm test`.
+- Frontend: `.github/workflows/ci.yml` runs `npm ci`, Jest, `npx tsc --noEmit`, and `npm run lint`.
+
+The workflows need no database, Redis, Google, or Gemini secrets. Their tests use mocks or an in-process server. After pushing the workflow files, open the repository's **Actions** tab to see the run and its logs.
+
+To prevent merging code with a failed check, configure branch protection/rulesets for the default branch on GitHub and require the matching check (`Node.js tests` for backend, `Tests, TypeScript, and lint` for frontend). Merely adding a workflow reports failures; requiring the check is a separate GitHub repository setting.
 
 ## Test tooling
 
