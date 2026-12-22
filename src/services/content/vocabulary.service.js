@@ -51,8 +51,8 @@ function validateVocabulary(input, source) {
 function paginationFrom(query, source) {
   const limit = query.limit === undefined ? 20 : Number(query.limit);
   const offset = query.offset === undefined ? 0 : Number(query.offset);
-  if (!Number.isInteger(limit) || limit < 1 || limit > 100
-    || !Number.isInteger(offset) || offset < 0) {
+  if (!Number.isSafeInteger(limit) || limit < 1 || limit > 100
+    || !Number.isSafeInteger(offset) || offset < 0) {
     throw new AppError(400, ErrorCodes.VOCABULARY_INVALID_FIELDS, 'limit must be 1-100 and offset must be a non-negative integer', source);
   }
   return { limit, offset };

@@ -1,3 +1,4 @@
+const fs = require('node:fs');
 const mysql = require('mysql2/promise');
 const { getRequestId } = require('../utils/request-context');
 
@@ -12,6 +13,13 @@ function getPool() {
       user: process.env.MYSQL_USER,
       password: process.env.MYSQL_PASSWORD,
       database: process.env.MYSQL_DATABASE,
+      ...(process.env.MYSQL_SSL === 'true'
+        ? {
+            ssl: process.env.MYSQL_SSL_CA
+              ? { ca: fs.readFileSync(process.env.MYSQL_SSL_CA, 'utf8') }
+              : {},
+          }
+        : {}),
       // Public-key retrieval is limited to loopback, where the connection cannot cross an untrusted network.
       // allowPublicKeyRetrieval: ['localhost', '127.0.0.1', '::1'].includes(host),
       allowPublicKeyRetrieval: process.env.MYSQL_ALLOW_PUBLIC_KEY_RETRIEVAL === 'true',

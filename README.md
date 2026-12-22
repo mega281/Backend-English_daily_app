@@ -36,6 +36,7 @@ For the Expo app, set `EXPO_PUBLIC_URL_BACKEND` in the frontend `.env` to the ba
 ## Database and query conventions
 
 - MySQL connection settings are read from `MYSQL_*`; Redis uses `REDIS_URL`.
+- Set `MYSQL_SSL=true` for a managed database that requires TLS. MySQL2 validates the server certificate using trusted CA certificates; do not disable certificate verification. For TiDB Cloud in Docker, install/use the system CA bundle and set `MYSQL_SSL_CA=/etc/ssl/cert.pem`.
 - Every SQL execution goes through `src/configs/database.js` and emits one structured log entry with request ID, query label, normalized statement, duration, result count and success/error code. Bound parameter values, tokens and credentials are not logged.
 - Model queries select explicit columns. Summary endpoints return only fields needed by their UI; detail endpoints fetch the additional fields and references they need.
 - Content GET endpoints use Redis cache-aside with a 15-minute TTL. Content writes invalidate the relevant cache prefixes. User/session/progress data is not cached. If Redis is unavailable, the API logs the fallback and reads from MySQL.

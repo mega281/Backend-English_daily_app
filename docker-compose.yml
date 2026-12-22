@@ -9,36 +9,17 @@ services:
     environment:
       PORT: 5000
       NODE_ENV: development
-      MYSQL_HOST: mysql
-      MYSQL_PORT: 3306
+      MYSQL_HOST: ${MYSQL_HOST:?Set MYSQL_HOST in .env}
+      MYSQL_PORT: ${MYSQL_PORT:?Set MYSQL_PORT in .env}
+      MYSQL_SSL: ${MYSQL_SSL:-true}
       REDIS_URL: redis://redis:6379
-      MYSQL_ALLOW_PUBLIC_KEY_RETRIEVAL: "true"
     ports:
       - "5000:5000"
     depends_on:
-      mysql:
-        condition: service_healthy
       redis:
         condition: service_healthy
     # docker compose up -d --build backend
     # docker compose down
-  mysql:
-    image: mysql:8.4
-    restart: unless-stopped
-    environment:
-      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:-local-root-password}
-      MYSQL_DATABASE: ${MYSQL_DATABASE:-english_daily}
-      MYSQL_USER: ${MYSQL_USER:-english_daily}
-      MYSQL_PASSWORD: ${MYSQL_PASSWORD:-local-english-daily-password}
-    ports:
-      - "127.0.0.1:3306:3306"
-    volumes:
-      - mysql_data:/var/lib/mysql
-    healthcheck:
-      test: ["CMD", "mysqladmin", "ping", "-h", "127.0.0.1", "-uroot", "-p${MYSQL_ROOT_PASSWORD:-local-root-password}"]
-      interval: 5s
-      timeout: 3s
-      retries: 20
 
   redis:
     image: redis:7-alpine
@@ -55,5 +36,4 @@ services:
       retries: 20
 
 volumes:
-  mysql_data:
   redis_data:

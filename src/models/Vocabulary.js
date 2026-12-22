@@ -52,6 +52,14 @@ function groupVocabularyRows(rows) {
   return [...byId.values()];
 }
 
+function paginationSql(limit, offset) {
+  if (!Number.isSafeInteger(limit) || limit < 1 || limit > 100
+    || !Number.isSafeInteger(offset) || offset < 0) {
+    throw new RangeError('Invalid vocabulary pagination parameters');
+  }
+  return `LIMIT ${limit} OFFSET ${offset}`;
+}
+
 async function findAll() {
   const rows = await query(
     `SELECT ${vocabularyColumns}
@@ -71,12 +79,12 @@ async function findAllPage(limit, offset) {
        FROM (
          SELECT id FROM vocabularies
          ORDER BY word, id
-         LIMIT ? OFFSET ?
+         ${paginationSql(limit, offset)}
        ) page
        INNER JOIN vocabularies v ON v.id = page.id
        LEFT JOIN vocabulary_topics vt ON vt.vocabulary_id = v.id
        ORDER BY v.word, v.id, vt.topic_id`,
-      [limit, offset],
+      [],
       'vocabularies.findAllPage',
     ),
     query(
@@ -129,13 +137,13 @@ async function findByTopicPage(topicId, limit, offset) {
          INNER JOIN vocabularies v ON v.id = topic_items.vocabulary_id
          WHERE topic_items.topic_id = ?
          ORDER BY v.word, v.id
-         LIMIT ? OFFSET ?
+         ${paginationSql(limit, offset)}
        ) page
        INNER JOIN vocabularies v ON v.id = page.id
        LEFT JOIN vocabulary_topics vt
          ON vt.vocabulary_id = v.id AND vt.topic_id = ?
        ORDER BY v.word, v.id, vt.topic_id`,
-      [topicId, limit, offset, topicId],
+      [topicId, topicId],
       'vocabularies.findByTopicPage',
     ),
     query(
